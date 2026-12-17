@@ -11,6 +11,7 @@
 import exec from 'k6/execution';
 import { textSummary } from './k6-summary.js';
 
+export const REPORT_DIR = __ENV.REPORT_DIR || 'reports';
 export const PHASE_SECONDS = Number(__ENV.PHASE_SECONDS || 60);
 
 /** Номер поточного інтервалу тесту (рядок), для тегу phase. */
@@ -116,7 +117,7 @@ export function buildSummary(name, data, stages, startVUs = 0) {
     .join('\n');
   const out = {};
   out.stdout = textSummary(clean, { indent: ' ', enableColors: false }) + phaseTable(rows);
-  out[`reports/${name}-summary.json`] = JSON.stringify({ metrics, phases: rows, state: data.state }, null, 2);
-  out[`reports/${name}-phases.csv`] = csv;
+  out[`${REPORT_DIR}/${name}-summary.json`] = JSON.stringify({ metrics, phases: rows, state: data.state }, null, 2);
+  out[`${REPORT_DIR}/${name}-phases.csv`] = csv;
   return out;
 }

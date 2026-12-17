@@ -6,7 +6,9 @@ param(
   [string]$K6 = $(if ($env:K6) { $env:K6 } else { 'k6' }),
   [string]$Psql = $(if ($env:PSQL) { $env:PSQL } else { 'psql' }),
   [string]$DbUrl = 'postgres://traveler:traveler@127.0.0.1:5432/traveler',
-  [switch]$KeepData
+  [switch]$KeepData,
+  [string]$ReportDir = 'reports',                        # куди писати результати (відносно tests\performance-tests)
+  [switch]$Docker                                        # тест проти контейнерів: очищення через docker compose, моніторинг docker stats
 )
 $root = Split-Path -Parent $PSScriptRoot
 $perf = Join-Path $root 'tests\performance-tests'
@@ -15,14 +17,26 @@ $perf = Join-Path $root 'tests\performance-tests'
 Add-Type -Namespace Win -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'
 [void][Win.Power]::SetThreadExecutionState(0x80000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
 Set-Location $perf
-if (-not $KeepData) { & $Psql $DbUrl -q -c 'TRUNCATE travel_plans CASCADE' }
-$mon = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-File', (Join-Path $PSScriptRoot 'sysmon.ps1'), '-Out', "reports\$Test-sysmon.csv"
+if (-not (Test-Path $ReportDir)) { New-Item -ItemType Directory -Force $ReportDir | Out-Null }
+if (-not $KeepData) {
+  if ($Docker) {
+    docker compose -f (Join-Path $root 'docker-compose.yml') --env-file (Join-Path $root '.env') exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q -c "TRUNCATE travel_plans CASCADE"'
+  } else {
+    & $Psql $DbUrl -q -c 'TRUNCATE travel_plans CASCADE'
+  }
+}
+$mon = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-File', (Join-Path $PSScriptRoot 'sysmon.ps1'), '-Out', "$ReportDir\$Test-sysmon.csv"
+$dmon = $null
+if ($Docker) {
+  $dmon = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-File', (Join-Path $PSScriptRoot 'dockermon.ps1'), '-Out', "$ReportDir\$Test-dockerstats.csv"
+}
 try {
   $started = Get-Date
-  $k6p = Start-Process -FilePath $K6 -ArgumentList (@('run', '--quiet') + @($K6Args -split '\s+' | Where-Object { $_ }) + @("tests\$Test-test.js")) -NoNewWindow -Wait -PassThru `
-    -RedirectStandardOutput "reports\$Test.txt" -RedirectStandardError "reports\$Test.err"
-  "k6 exit=$($k6p.ExitCode) start=$($started.ToString('s')) end=$((Get-Date).ToString('s'))" | Out-File "reports\$Test.exit" -Encoding ascii
+  $k6p = Start-Process -FilePath $K6 -ArgumentList (@('run', '--quiet', '-e', "REPORT_DIR=$($ReportDir -replace '\\', '/')") + @($K6Args -split '\s+' | Where-Object { $_ }) + @("tests\$Test-test.js")) -NoNewWindow -Wait -PassThru `
+    -RedirectStandardOutput "$ReportDir\$Test.txt" -RedirectStandardError "$ReportDir\$Test.err"
+  "k6 exit=$($k6p.ExitCode) start=$($started.ToString('s')) end=$((Get-Date).ToString('s'))" | Out-File "$ReportDir\$Test.exit" -Encoding ascii
 } finally {
   Stop-Process -Id $mon.Id -Force -ErrorAction SilentlyContinue
+  if ($dmon) { Stop-Process -Id $dmon.Id -Force -ErrorAction SilentlyContinue }
   [void][Win.Power]::SetThreadExecutionState(0x80000000)  # ES_CONTINUOUS: скасувати запит
 }
