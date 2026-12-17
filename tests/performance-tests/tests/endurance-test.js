@@ -25,11 +25,13 @@ import realisticUserJourney from './realistic-user-journey-test.js';
 import { phaseThresholds, buildSummary } from '../utils/phases.js';
 
 const USERS = Number(__ENV.USERS || 1000);
+// Тривалість утримання, хв (за завданням 30; скорочувати лише свідомо - див. HOLD_MINUTES у README)
+const HOLD_MINUTES = Number(__ENV.HOLD_MINUTES || 30);
 
 export const stages = [
-  { duration: '5m', target: USERS },    // Наростання
-  { duration: '30m', target: USERS },   // Тривале навантаження
-  { duration: '2m', target: 0 },        // Зниження
+  { duration: '5m', target: USERS },                 // Наростання
+  { duration: `${HOLD_MINUTES}m`, target: USERS },   // Тривале навантаження
+  { duration: '2m', target: 0 },                     // Зниження
 ];
 
 export const options = {
