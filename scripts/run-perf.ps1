@@ -1,4 +1,4 @@
-# Запуск одного k6-тесту з моніторингом ресурсів: очищає таблиці, пише sysmon, зберігає вивід у reports/.
+﻿# Запуск одного k6-тесту з моніторингом ресурсів: очищає таблиці, пише sysmon, зберігає вивід у reports/.
 # Приклад: powershell -File scripts/run-perf.ps1 -Test stress -K6Args '-e THINK_SCALE=0.2'
 param(
   [Parameter(Mandatory = $true)][string]$Test,          # load | stress | spike | endurance
@@ -15,12 +15,12 @@ $perf = Join-Path $root 'tests\performance-tests'
 # Не даємо системі заснути на час тесту (запит діє, поки живе цей процес; налаштування живлення не змінюються).
 # Без цього перший stress-тест був зірваний 13-хвилинним сном S3 (див. журнал Kernel-Power).
 Add-Type -Namespace Win -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'
-[void][Win.Power]::SetThreadExecutionState(0x80000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+[void][Win.Power]::SetThreadExecutionState([uint32]2147483649)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
 Set-Location $perf
 if (-not (Test-Path $ReportDir)) { New-Item -ItemType Directory -Force $ReportDir | Out-Null }
 if (-not $KeepData) {
   if ($Docker) {
-    docker compose -f (Join-Path $root 'docker-compose.yml') --env-file (Join-Path $root '.env') exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q -c "TRUNCATE travel_plans CASCADE"'
+    'TRUNCATE travel_plans CASCADE;' | docker compose -f (Join-Path $root 'docker-compose.yml') --env-file (Join-Path $root '.env') exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q'
   } else {
     & $Psql $DbUrl -q -c 'TRUNCATE travel_plans CASCADE'
   }
@@ -38,5 +38,7 @@ try {
 } finally {
   Stop-Process -Id $mon.Id -Force -ErrorAction SilentlyContinue
   if ($dmon) { Stop-Process -Id $dmon.Id -Force -ErrorAction SilentlyContinue }
-  [void][Win.Power]::SetThreadExecutionState(0x80000000)  # ES_CONTINUOUS: скасувати запит
+  [void][Win.Power]::SetThreadExecutionState([uint32]2147483648)  # ES_CONTINUOUS: скасувати запит
 }
+
+
