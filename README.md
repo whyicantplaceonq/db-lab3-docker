@@ -1,6 +1,7 @@
 # TravelerAPI
 
-Репозиторій лабораторної 2: https://github.com/whyicantplaceonq/db-lab2-k6-performance
+Репозиторій лабораторної 3: https://github.com/whyicantplaceonq/db-lab3-docker
+(основа: лаб. 2 - https://github.com/whyicantplaceonq/db-lab2-k6-performance, лаб. 1 - https://github.com/whyicantplaceonq/db-lab1-traveler-api)
 (основа - TravelerAPI з лабораторної 1: https://github.com/whyicantplaceonq/db-lab1-traveler-api)
 
 REST API колаборативного планування подорожей. Лабораторна робота 1: монолітний бекенд на
