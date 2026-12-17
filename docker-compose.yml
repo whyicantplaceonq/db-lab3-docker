@@ -1,21 +1,92 @@
+# TravelerAPI: API (web) + PostgreSQL (db). Запуск: cp .env.example .env && docker compose up --build
+# Пароль і параметри беруться з .env; у цьому файлі секретів немає.
+name: travel_planner
+
 services:
+  # PostgreSQL 16 - та сама мажорна версія, що в baseline (лаб 2)
   db:
     image: postgres:16-alpine
+    container_name: travel_planner_db
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: traveler
-      POSTGRES_PASSWORD: traveler
-      POSTGRES_DB: traveler
-    ports:
-      - "5433:5432"
+      POSTGRES_DB: ${DB_NAME:-traveler}
+      POSTGRES_USER: ${DB_USER:-traveler}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Задайте DB_PASSWORD у файлі .env}
     volumes:
-      - ./docs/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      # іменований том зберігає дані між перезапусками
       - pgdata:/var/lib/postgresql/data
-    command: ["postgres", "-c", "max_connections=200"]
+      # схема створюється при першому старті порожнього тому
+      - ./docs/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    networks:
+      - backend
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U traveler -d traveler"]
-      interval: 3s
-      timeout: 3s
-      retries: 20
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-traveler} -d ${DB_NAME:-traveler}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: "${DB_CPUS:-4.0}"
+          memory: ${DB_MEMORY:-4g}
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Travel Planner API (Node.js + Express)
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    image: travel_planner_web:latest
+    container_name: travel_planner_web
+    restart: unless-stopped
+    init: true # коректна обробка сигналів і зомбі-процесів
+    environment:
+      DATABASE_URL: postgres://${DB_USER:-traveler}:${DB_PASSWORD:?Задайте DB_PASSWORD у файлі .env}@db:5432/${DB_NAME:-traveler}
+      PG_POOL_MAX: ${PG_POOL_MAX:-20}
+      PORT: 4567
+    ports:
+      - "${APP_PORT:-4567}:4567"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4567/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: "${WEB_CPUS:-2.0}"
+          memory: ${WEB_MEMORY:-1g}
+    # застосунок нічого не пише на диск: файлова система тільки для читання, права мінімальні
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   pgdata:
+
+networks:
+  backend:
+    driver: bridge

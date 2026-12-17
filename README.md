@@ -16,7 +16,17 @@ PostgreSQL, оптимістичне блокування, автоматичн�
 | СУБД | PostgreSQL 16 (Docker, `postgres:16-alpine`) |
 | Тести | Hurl 8 (Docker-образ або локальний), `scripts/race.mjs`, `scripts/load.mjs` |
 
-## Запуск
+## Запуск у Docker (лабораторна 3)
+
+```bash
+cp .env.example .env            # задайте DB_PASSWORD
+docker compose up --build       # web (API) + db (PostgreSQL 16), http://localhost:4567/health
+```
+
+Файли: `Dockerfile` (багатоетапна збірка, користувач `node`), `docker-compose.yml` (healthcheck, ліміти ресурсів, іменований том `pgdata`, секрети тільки з `.env`), `docker-compose.dev.yml` (режим розробки: порт БД на хості, `node --watch`), `.dockerignore`, `.env.example`.
+Режим розробки: `docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build`.
+
+## Запуск без Docker
 
 ```bash
 docker compose up -d db          # PostgreSQL на порту 5433, схема з docs/schema.sql

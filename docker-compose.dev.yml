@@ -1,0 +1,12 @@
+# Режим розробки: docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+# Відкриває БД на хост (для psql/GUI) і перезапускає API при зміні коду.
+services:
+  db:
+    ports:
+      - "${DB_PORT:-5433}:5432"
+  web:
+    volumes:
+      - ./src:/app/src:ro
+    command: ["node", "--watch", "src/server.js"]
+    environment:
+      NODE_ENV: development

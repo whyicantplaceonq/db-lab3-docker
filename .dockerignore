@@ -1,0 +1,19 @@
+# Що ніколи не потрапляє в образ
+.git
+.gitignore
+node_modules
+npm-debug.log
+.env
+.env.*
+!.env.example
+Dockerfile
+.dockerignore
+docker-compose*.yml
+# тести, документація, скрипти та результати вимірювань образу не потрібні
+tests
+docs
+scripts
+test-results
+*.md
+LICENSE
+tmp
